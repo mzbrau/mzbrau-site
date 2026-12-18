@@ -1,13 +1,12 @@
-"""Download real project screenshots and draw the exhibition artwork.
+"""Download real project screenshots and compose them as gallery prints.
 
 Screenshots come from the public project sites and are saved locally.
-Artwork is a single geometric series, drawn at 2x and downscaled.
+Each painting is that screenshot, set into a dark mat like a photographic print.
 """
 
 from __future__ import annotations
 
 import io
-import math
 import random
 import urllib.request
 from pathlib import Path
@@ -46,15 +45,6 @@ SOURCES[2] = (
     "fig-history.webp",
 )
 
-INK = (37, 37, 37, 230)
-SOFT = (116, 112, 104, 210)
-HAIR = (186, 181, 172, 255)
-BRONZE = (166, 140, 101, 255)
-BRONZE_SOFT = (166, 140, 101, 70)
-SLATE = (62, 76, 89, 220)
-DUST = (122, 78, 64, 200)
-
-
 def fetch_screenshots() -> None:
     SHOTS.mkdir(parents=True, exist_ok=True)
     THUMBS.mkdir(parents=True, exist_ok=True)
@@ -75,237 +65,73 @@ def fetch_screenshots() -> None:
         )
 
 
-def paper(tint: tuple[int, int, int], seed: int) -> Image.Image:
-    width, height = 3600, 2400
-    base = Image.new("RGBA", (width, height), tint + (255,))
-    rng = random.Random(seed)
-    grain = Image.frombytes(
-        "L",
-        (480, 320),
-        bytes(rng.randrange(96, 168) for _ in range(480 * 320)),
-    )
+PRINTS = [
+    ("fig.webp", "fig-settings.webp"),
+    ("timetrove.webp", "timetrove-tasks.webp"),
+    ("gitdelta.webp", "gitdelta-diff.webp"),
+    ("actions-insights.webp", "actions-results.webp"),
+    ("listpilot.webp", "listpilot-list.webp"),
+    ("notey.webp", "notey-editor.webp"),
+    ("study.webp", "notey-slash.webp"),
+]
+
+
+def compose_print(filename: str, shot_name: str, study: bool = False) -> None:
+    width, height = 1600, 1060
+    plate = Image.new("RGB", (width, height), (18, 17, 16))
+    vignette = Image.new("L", (width, height), 0)
+    vdraw = ImageDraw.Draw(vignette)
+    vdraw.ellipse([-80, -120, width + 80, height + 160], fill=255)
+    vignette = vignette.filter(ImageFilter.GaussianBlur(90))
+    shade = Image.new("RGB", (width, height), (8, 7, 6))
+    plate = Image.composite(plate, shade, vignette)
+
+    shot = Image.open(SHOTS / shot_name).convert("RGB")
+    if study:
+        crop = shot.crop((0, 0, max(1, shot.width // 3), max(1, shot.height // 3)))
+        crop.thumbnail((420, 280), Image.Resampling.LANCZOS)
+        plate.paste(crop, (width - crop.width - 120, height - crop.height - 110))
+    else:
+        frame_w, frame_h = 1280, 780
+        scale = max(frame_w / shot.width, frame_h / shot.height)
+        shot = shot.resize(
+            (max(frame_w, round(shot.width * scale)), max(frame_h, round(shot.height * scale))),
+            Image.Resampling.LANCZOS,
+        )
+        left = (shot.width - frame_w) // 2
+        portrait = shot.height > shot.width * 1.15
+        top = 0 if portrait else max(0, (shot.height - frame_h) // 2)
+        shot = shot.crop((left, top, left + frame_w, top + frame_h))
+        x = (width - shot.width) // 2
+        y = (height - shot.height) // 2 - 8
+        shadow = Image.new("RGBA", (shot.width + 48, shot.height + 48), (0, 0, 0, 0))
+        sdraw = ImageDraw.Draw(shadow)
+        sdraw.rectangle([18, 22, shot.width + 30, shot.height + 36], fill=(0, 0, 0, 110))
+        shadow = shadow.filter(ImageFilter.GaussianBlur(16))
+        base = plate.convert("RGBA")
+        base.alpha_composite(shadow, (x - 16, y - 8))
+        plate = base.convert("RGB")
+        plate.paste(shot, (x, y))
+        framed = ImageDraw.Draw(plate)
+        framed.rectangle([x - 10, y - 10, x + shot.width + 9, y + shot.height + 9], outline=(176, 146, 98), width=2)
+
+    rng = random.Random(filename)
+    grain = Image.frombytes("L", (160, 106), bytes(rng.randrange(0, 40) for _ in range(160 * 106)))
     grain = grain.resize((width, height), Image.Resampling.BILINEAR)
-    grain_rgba = Image.merge("RGBA", (grain, grain, grain, Image.new("L", grain.size, 28)))
-    return Image.alpha_composite(base, grain_rgba)
-
-
-def finish(base: Image.Image, layer: Image.Image, filename: str) -> None:
+    grain_rgb = Image.merge("RGB", (grain, grain, grain))
+    plate = Image.blend(plate, grain_rgb, 0.045)
     ART.mkdir(parents=True, exist_ok=True)
-    merged = Image.alpha_composite(base, layer).convert("RGB")
-    merged = merged.resize((1800, 1200), Image.Resampling.LANCZOS)
     target = ART / filename
-    merged.save(target, "WEBP", quality=80, method=6)
+    plate.save(target, "WEBP", quality=72, method=6)
     print(f"art {filename:24} {target.stat().st_size // 1024}KB")
 
 
-def new_layer() -> tuple[Image.Image, ImageDraw.ImageDraw]:
-    layer = Image.new("RGBA", (3600, 2400), (0, 0, 0, 0))
-    return layer, ImageDraw.Draw(layer)
-
-
-def s(n: float) -> float:
-    return n * 2
-
-
-def corners(draw: ImageDraw.ImageDraw) -> None:
-    margin, size = s(78), s(16)
-    width, height = 3600, 2400
-    for x, y in (
-        (margin, margin),
-        (width - margin, margin),
-        (margin, height - margin),
-        (width - margin, height - margin),
-    ):
-        draw.line([(x - size, y), (x + size, y)], fill=HAIR, width=2)
-        draw.line([(x, y - size), (x, y + size)], fill=HAIR, width=2)
-    draw.rectangle([s(58), s(58), width - s(58), height - s(58)], outline=HAIR, width=2)
-
-
-def polyline(draw: ImageDraw.ImageDraw, pts: list[tuple[float, float]], fill, width: int = 3) -> None:
-    scaled = [(s(x), s(y)) for x, y in pts]
-    draw.line(scaled, fill=fill, width=width, joint="curve")
-
-
-def rect(draw: ImageDraw.ImageDraw, box, outline=INK, width: int = 3, fill=None) -> None:
-    x, y, w, h = box
-    draw.rectangle([s(x), s(y), s(x + w), s(y + h)], outline=outline, fill=fill, width=width)
-
-
-def draw_fig(draw: ImageDraw.ImageDraw) -> None:
-    center = (900, 600)
-    nodes = [
-        (300, 250, 170, 96),
-        (1240, 210, 210, 78),
-        (250, 860, 180, 120),
-        (1320, 900, 190, 130),
-        (620, 180, 120, 72),
-        (1080, 980, 150, 86),
-        (470, 1040, 100, 70),
-        (1500, 520, 86, 170),
-        (180, 520, 70, 150),
-    ]
-    for x, y, w, h in nodes:
-        polyline(draw, [center, (x + w / 2, y + h / 2)], SOFT, 2)
-    rect(draw, (790, 450, 220, 300), outline=INK, width=5, fill=BRONZE_SOFT)
-    for x, y, w, h in nodes:
-        rect(draw, (x, y, w, h), outline=INK, width=3)
-        draw.ellipse([s(x + w / 2 - 5), s(y + h / 2 - 5), s(x + w / 2 + 5), s(y + h / 2 + 5)], fill=BRONZE)
-    # A quiet structural grid behind the central block.
-    for i in range(6):
-        y = 470 + i * 48
-        polyline(draw, [(810, y), (990, y)], HAIR, 2)
-
-
-def arc(draw: ImageDraw.ImageDraw, cx: float, cy: float, radius: float, start: float, end: float, fill, width: int) -> None:
-    box = [s(cx - radius), s(cy - radius), s(cx + radius), s(cy + radius)]
-    draw.arc(box, start=start, end=end, fill=fill, width=width)
-
-
-def draw_time(draw: ImageDraw.ImageDraw) -> None:
-    for index, radius in enumerate((70, 150, 250, 370, 510)):
-        arc(draw, 690, 600, radius, 200 + index * 12, 430 + index * 8, INK if index % 2 == 0 else SOFT, 4 if index == 2 else 3)
-    for index, radius in enumerate((48, 110, 190, 280)):
-        arc(draw, 1210, 470, radius, 20 + index * 18, 210 + index * 10, SLATE, 3)
-    draw.ellipse([s(1210 - 8), s(470 - 8), s(1210 + 8), s(470 + 8)], fill=BRONZE)
-    polyline(draw, [(160, 980), (1640, 980)], INK, 3)
-    for i, x in enumerate(range(180, 1640, 46)):
-        height = 28 if i % 5 == 0 else 14
-        polyline(draw, [(x, 980), (x, 980 - height)], SOFT, 2)
-    draw.rectangle([s(860), s(968), s(900), s(992)], fill=BRONZE)
-
-
-def bezier(p0, p1, p2, p3, steps: int = 28) -> list[tuple[float, float]]:
-    points = []
-    for i in range(steps + 1):
-        t = i / steps
-        u = 1 - t
-        x = u**3 * p0[0] + 3 * u**2 * t * p1[0] + 3 * u * t**2 * p2[0] + t**3 * p3[0]
-        y = u**3 * p0[1] + 3 * u**2 * t * p1[1] + 3 * u * t**2 * p2[1] + t**3 * p3[1]
-        points.append((x, y))
-    return points
-
-
-def draw_delta(draw: ImageDraw.ImageDraw) -> None:
-    bands = [(250, 150, BRONZE_SOFT), (430, 120, (62, 76, 89, 36)), (860, 180, (122, 78, 64, 28))]
-    for y, h, fill in bands:
-        draw.rectangle([s(140), s(y), s(1660), s(y + h)], fill=fill)
-    paths = [
-        bezier((150, 620), (520, 620), (700, 340), (1100, 340))
-        + bezier((1100, 340), (1320, 340), (1400, 260), (1660, 250))[1:],
-        bezier((150, 620), (520, 620), (760, 700), (1120, 760))
-        + bezier((1120, 760), (1360, 800), (1480, 920), (1660, 980))[1:],
-        bezier((150, 620), (480, 600), (640, 900), (980, 900)),
-        bezier((980, 900), (1240, 900), (1400, 760), (1660, 700)),
-    ]
-    colors = [INK, DUST, SLATE, BRONZE]
-    for pts, color in zip(paths, colors):
-        polyline(draw, pts, color, 4)
-    for x, y in ((150, 620), (1100, 340), (1120, 760), (980, 900)):
-        draw.ellipse([s(x - 7), s(y - 7), s(x + 7), s(y + 7)], fill=BRONZE)
-
-
-def draw_actions(draw: ImageDraw.ImageDraw) -> None:
-    cols, rows = 16, 9
-    origin_x, origin_y, step = 220, 240, 86
-    points = []
-    for row in range(rows):
-        for col in range(cols):
-            if (col + row) % 7 == 0:
-                continue
-            x = origin_x + col * step
-            y = origin_y + row * step
-            points.append((x, y, col, row))
-            radius = 7 if (col * 3 + row) % 5 == 0 else 3.5
-            fill = BRONZE if (col + row * 2) % 9 == 0 else INK
-            draw.ellipse([s(x - radius), s(y - radius), s(x + radius), s(y + radius)], fill=fill)
-    for x, y, col, row in points:
-        if (col + row) % 4 != 0:
-            continue
-        nx, ny = x + step, y + step * 0.35
-        if nx < origin_x + cols * step and ny < origin_y + rows * step:
-            polyline(draw, [(x, y), (nx, ny)], HAIR, 2)
-    baseline = 1040
-    polyline(draw, [(1180, baseline), (1620, baseline)], SOFT, 2)
-    for index, height in enumerate((70, 140, 96, 190, 120)):
-        x = 1220 + index * 78
-        rect(draw, (x, baseline - height, 36, height), outline=SLATE, width=3)
-
-
-def draw_list(draw: ImageDraw.ImageDraw) -> None:
-    cols, rows = 7, 8
-    left, top, cw, ch, gx, gy = 250, 180, 150, 78, 28, 22
-    missing = {(1, 2), (2, 2), (2, 3), (3, 3), (3, 4), (4, 4), (4, 5), (5, 5), (5, 6)}
-    for row in range(rows):
-        for col in range(cols):
-            if (col, row) in missing:
-                continue
-            x = left + col * (cw + gx)
-            y = top + row * (ch + gy)
-            draw.rounded_rectangle(
-                [s(x), s(y), s(x + cw), s(y + ch)],
-                radius=s(8),
-                outline=INK,
-                width=3,
-            )
-    path = [(left + cw / 2, top + ch / 2)]
-    for col, row in sorted(missing):
-        x = left + col * (cw + gx) + cw / 2
-        y = top + row * (ch + gy) + ch / 2
-        path.append((x, y))
-    path.append((left + 6 * (cw + gx) + cw / 2, top + 7 * (ch + gy) + ch / 2))
-    polyline(draw, path, BRONZE, 5)
-
-
-def polygon(draw: ImageDraw.ImageDraw, cx, cy, w, h, angle, outline, width=3) -> None:
-    corners_xy = []
-    ca, sa = math.cos(angle), math.sin(angle)
-    for sx, sy in ((-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2)):
-        corners_xy.append((s(cx + sx * ca - sy * sa), s(cy + sx * sa + sy * ca)))
-    draw.line(corners_xy + [corners_xy[0]], fill=outline, width=width, joint="curve")
-
-
-def draw_notey(draw: ImageDraw.ImageDraw) -> None:
-    sheets = [
-        (620, 560, 420, 280, -0.18, SOFT),
-        (860, 640, 460, 300, 0.08, INK),
-        (1080, 520, 380, 240, 0.22, SLATE),
-        (740, 780, 300, 180, -0.05, HAIR),
-    ]
-    for sheet in sheets:
-        polygon(draw, *sheet)
-    nodes = [(480, 340), (700, 460), (930, 390), (1180, 520), (1040, 760), (760, 860), (1320, 780), (560, 700)]
-    links = [(0, 1), (1, 2), (2, 3), (2, 4), (1, 5), (4, 5), (3, 6), (5, 7), (4, 6)]
-    for a, b in links:
-        polyline(draw, [nodes[a], nodes[b]], BRONZE, 3)
-    for x, y in nodes:
-        draw.ellipse([s(x - 6), s(y - 6), s(x + 6), s(y + 6)], fill=INK)
-
-
-def draw_study(draw: ImageDraw.ImageDraw) -> None:
-    polyline(draw, [(180, 860), (180, 1040), (460, 1040)], SOFT, 3)
-    polyline(draw, [(180, 860), (390, 860)], HAIR, 2)
-    polyline(draw, [(210, 900), (210, 1080)], HAIR, 2)
-    rect(draw, (220, 900, 180, 110), outline=SOFT, width=3)
-    polyline(draw, [(220, 900), (400, 1010)], HAIR, 2)
-
 
 def main() -> None:
-    fetch_screenshots()
-    plates = {
-        "fig.webp": (draw_fig, (243, 240, 232)),
-        "timetrove.webp": (draw_time, (244, 239, 230)),
-        "gitdelta.webp": (draw_delta, (241, 239, 234)),
-        "actions-insights.webp": (draw_actions, (240, 241, 236)),
-        "listpilot.webp": (draw_list, (243, 240, 233)),
-        "notey.webp": (draw_notey, (245, 241, 234)),
-        "study.webp": (draw_study, (236, 234, 228)),
-    }
-    for index, (name, (painter, tint)) in enumerate(plates.items()):
-        base = paper(tint, 100 + index)
-        layer, draw = new_layer()
-        corners(draw)
-        painter(draw)
-        finish(base, layer, name)
+    if not (SHOTS / PRINTS[0][1]).exists():
+        fetch_screenshots()
+    for name, shot in PRINTS:
+        compose_print(name, shot, study=name.startswith("study"))
 
 
 if __name__ == "__main__":
