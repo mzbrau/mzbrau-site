@@ -1,0 +1,187 @@
+.hud { position: absolute; inset: 0; pointer-events: none; }
+
+.hud button, .hud .dock, .hud .menu, .hud .terminal, .hud .study, .hud .joystick {
+  pointer-events: auto;
+}
+
+.hud-button, .interact, .dock button, .menu button, .study button, .terminal button {
+  border: 1px solid rgba(37, 37, 37, 0.25);
+  background: rgba(250, 249, 246, 0.88);
+  color: var(--ink);
+  min-height: 2.75rem;
+  padding: 0.45rem 0.8rem;
+  cursor: pointer;
+}
+
+.menu-button { position: absolute; top: 1rem; left: 1rem; }
+.mode-button { position: absolute; top: 1rem; right: 1rem; }
+
+.instructions, .prompt {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(34rem, calc(100% - 2rem));
+  text-align: center;
+  background: rgba(250, 249, 246, 0.9);
+  padding: 0.8rem 1rem;
+}
+
+.instructions { top: 4.5rem; margin: 0; }
+.prompt { bottom: 1.4rem; }
+
+.prompt p { margin: 0.1rem 0; }
+.prompt-kicker {
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--bronze-ink);
+}
+.prompt-title { font-family: var(--serif); font-size: 1.7rem; }
+.prompt-sub, .prompt-hint { color: var(--muted); font-size: 0.95rem; }
+
+.interact {
+  position: absolute;
+  right: 1rem;
+  bottom: 1.2rem;
+  display: none;
+  min-width: 8.5rem;
+  min-height: 3.25rem;
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+}
+
+.museum-root[data-pointer="coarse"] .interact { display: inline-flex; align-items: center; justify-content: center; }
+.museum-root[data-pointer="coarse"] .prompt { bottom: 5.6rem; }
+.museum-root[data-pointer="coarse"][data-mode="explore"] .interact {
+  left: 50%;
+  right: auto;
+  bottom: 4.6rem;
+  transform: translateX(-50%);
+}
+.museum-root[data-pointer="coarse"][data-mode="explore"] .prompt { bottom: 9rem; }
+
+.joystick {
+  display: none;
+  position: absolute;
+  left: 1rem;
+  bottom: 1rem;
+  width: 128px;
+  height: 128px;
+  border-radius: 50%;
+  background: rgba(37, 37, 37, 0.1);
+  border: 1px solid rgba(37, 37, 37, 0.22);
+  touch-action: none;
+}
+
+.museum-root[data-pointer="coarse"][data-mode="walk"] .joystick { display: block; }
+
+.knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 48px;
+  height: 48px;
+  margin: -24px 0 0 -24px;
+  border-radius: 50%;
+  background: rgba(37, 37, 37, 0.55);
+}
+
+.dock {
+  position: absolute;
+  left: 50%;
+  bottom: 1rem;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 0.4rem;
+  max-width: calc(100% - 2rem);
+  overflow-x: auto;
+}
+
+.menu, .study, .terminal {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(37, 37, 37, 0.28);
+  padding: 1rem;
+}
+
+.menu[hidden], .study[hidden], .terminal[hidden], .toast[hidden], .prompt[hidden], .instructions[hidden], .dock[hidden], .interact[hidden] {
+  display: none !important;
+}
+
+.menu-card, .study-card, .terminal-card {
+  width: min(420px, 100%);
+  max-height: min(80vh, 640px);
+  overflow: auto;
+  background: var(--paper);
+  padding: 1rem 1rem 1.2rem;
+}
+
+.menu-card header, .terminal-card header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.menu-card h2, .study-card h2, .terminal-card header {
+  font-family: var(--serif);
+  font-weight: 400;
+  margin: 0;
+}
+
+.menu-card button, .study-card button { display: block; width: 100%; margin-top: 0.45rem; text-align: left; }
+
+.menu-card fieldset {
+  border: 1px solid var(--line);
+  margin: 0.8rem 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1rem;
+}
+
+.menu-card label { text-transform: capitalize; }
+
+.menu-card ul { list-style: none; padding: 0; margin: 0; }
+
+.toast {
+  position: absolute;
+  left: 50%;
+  top: 4.6rem;
+  transform: translateX(-50%);
+  background: var(--ink);
+  color: var(--paper);
+  padding: 0.7rem 0.9rem;
+  max-width: min(28rem, calc(100% - 2rem));
+}
+
+.terminal-card {
+  background: #1c1b19;
+  color: #e2b56a;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+
+.terminal-card pre {
+  white-space: pre-wrap;
+  min-height: 8rem;
+  max-height: 40vh;
+  overflow: auto;
+}
+
+.terminal-card form { display: flex; gap: 0.4rem; }
+.terminal-card input {
+  flex: 1;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid rgba(226, 181, 106, 0.4);
+  padding: 0.35rem 0;
+}
+
+.terminal-card button { background: transparent; color: inherit; border-color: rgba(226, 181, 106, 0.4); width: auto; }
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .instructions { top: 3.4rem; }
+  .joystick { width: 104px; height: 104px; }
+  .museum-root[data-pointer="coarse"] .prompt { bottom: 4.6rem; }
+}
