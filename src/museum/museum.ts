@@ -251,13 +251,14 @@ export async function startMuseum(host: HTMLElement, options: MuseumOptions): Pr
 
   const focusExhibit = async (id: string) => {
     if (uiLock || saved) return;
-    const exhibit = EXHIBITS.find((item) => item.id === id);
-    const built = exhibitById.get(id);
-    if (!exhibit || !built) return;
     if (id === "exit") {
       options.onLeave();
       return;
     }
+    const exhibit = EXHIBITS.find((item) => item.id === id);
+    const built = exhibitById.get(id);
+    if (!exhibit || !built) return;
+    document.exitPointerLock?.();
     saved = { ...pose };
     animating = true;
     uiLock = true;
@@ -318,9 +319,11 @@ export async function startMuseum(host: HTMLElement, options: MuseumOptions): Pr
 
   const onKeyDown = (event: KeyboardEvent) => {
     const target = event.target as HTMLElement | null;
-    const typing = target && ["INPUT", "TEXTAREA", "BUTTON", "A", "SELECT"].includes(target.tagName);
+    const tag = target?.tagName ?? "";
+    const editable = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+    const onControl = tag === "BUTTON" || tag === "A";
     if (event.key === "Escape") {
-      if (typing && target?.tagName === "INPUT") return;
+      if (editable) return;
       if (!study.hidden) {
         closeStudy();
         return;
@@ -338,8 +341,16 @@ export async function startMuseum(host: HTMLElement, options: MuseumOptions): Pr
       if (!saved) options.onLeave();
       return;
     }
-    if (typing || uiLock) return;
-    if (event.key === "e" || event.key === "E" || event.key === "Enter") pendingInteract = true;
+    if (editable || uiLock) return;
+    if (event.key === "e" || event.key === "E") {
+      pendingInteract = true;
+      return;
+    }
+    if (event.key === "Enter") {
+      if (!onControl) pendingInteract = true;
+      return;
+    }
+    if (onControl) return;
     keys.add(event.key.toLowerCase());
     if (event.key.startsWith("Arrow")) event.preventDefault();
   };
@@ -384,7 +395,21 @@ export async function startMuseum(host: HTMLElement, options: MuseumOptions): Pr
     ).some((item) => item.id === id);
     if (visible) void focusExhibit(id);
   };
-  canvas.addEventListener("pointerdown", pickExhibit);
+  let tap: { x: number; y: number; id: number } | null = null;
+  canvas.addEventListener("pointerdown", (event) => {
+    if (uiLock || animating) return;
+    tap = { x: event.clientX, y: event.clientY, id: event.pointerId };
+  });
+  canvas.addEventListener("pointerup", (event) => {
+    if (!tap || event.pointerId !== tap.id) return;
+    const moved = Math.hypot(event.clientX - tap.x, event.clientY - tap.y);
+    tap = null;
+    if (moved > 14) return;
+    pickExhibit(event);
+  });
+  canvas.addEventListener("pointercancel", () => {
+    tap = null;
+  });
 
   interact.addEventListener("click", () => {
     const id = interact.dataset.exhibit;
@@ -544,6 +569,8 @@ export async function startMuseum(host: HTMLElement, options: MuseumOptions): Pr
   let lookPointer = -1;
   let lastX = 0;
   let lastY = 0;
+  const hostInput = new AbortController();
+  const hostSignal = { signal: hostInput.signal };
   host.addEventListener("pointerdown", (event) => {
     if (mode !== "walk" || uiLock) return;
     const target = event.target as HTMLElement;
@@ -552,19 +579,19 @@ export async function startMuseum(host: HTMLElement, options: MuseumOptions): Pr
     lookPointer = event.pointerId;
     lastX = event.clientX;
     lastY = event.clientY;
-  });
+  }, hostSignal);
   host.addEventListener("pointermove", (event) => {
     if (event.pointerId !== lookPointer || mode !== "walk") return;
     touch.lookX += -(event.clientX - lastX) * 0.0045;
     touch.lookY += -(event.clientY - lastY) * 0.0045;
     lastX = event.clientX;
     lastY = event.clientY;
-  });
+  }, hostSignal);
   const endLook = (event: PointerEvent) => {
     if (event.pointerId === lookPointer) lookPointer = -1;
   };
-  host.addEventListener("pointerup", endLook);
-  host.addEventListener("pointercancel", endLook);
+  host.addEventListener("pointerup", endLook, hostSignal);
+  host.addEventListener("pointercancel", endLook, hostSignal);
 
   host.addEventListener(
     "touchmove",
@@ -572,7 +599,7 @@ export async function startMuseum(host: HTMLElement, options: MuseumOptions): Pr
       if ((event.target as HTMLElement).closest(".terminal, .menu, .study, .panel")) return;
       event.preventDefault();
     },
-    { passive: false },
+    { passive: false, signal: hostInput.signal },
   );
 
   const focusedExhibitId = () => {
@@ -674,8 +701,17 @@ export async function startMuseum(host: HTMLElement, options: MuseumOptions): Pr
   const onResize = () => world.engine.resize();
   window.addEventListener("resize", onResize);
   const onVisibility = () => {
-    if (document.hidden) world.engine.stopRenderLoop();
-    else world.engine.runRenderLoop(frame);
+    if (document.hidden) {
+      keys.clear();
+      touch.forward = 0;
+      touch.strafe = 0;
+      touch.lookX = 0;
+      touch.lookY = 0;
+      joyState.active = false;
+      lookPointer = -1;
+      knob.style.transform = "translate(0, 0)";
+      world.engine.stopRenderLoop();
+    } else world.engine.runRenderLoop(frame);
   };
   document.addEventListener("visibilitychange", onVisibility);
 
@@ -697,6 +733,7 @@ export async function startMuseum(host: HTMLElement, options: MuseumOptions): Pr
     if (disposed) return;
     disposed = true;
     cancelAnimation = true;
+    hostInput.abort();
     document.removeEventListener("keydown", onKeyDown);
     document.removeEventListener("keyup", onKeyUp);
     document.removeEventListener("mousemove", onMouse);

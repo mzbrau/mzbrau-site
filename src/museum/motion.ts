@@ -144,6 +144,11 @@ export function focusScore(
   return { distance, dot };
 }
 
+function facesVisitor(pose: Pose, target: FocusTarget): boolean {
+  const facing = planarForward(target.yaw);
+  return facing.x * (pose.x - target.x) + facing.z * (pose.z - target.z) > 0.2;
+}
+
 export function exhibitsInView(
   pose: Pose,
   targets: readonly FocusTarget[],
@@ -154,9 +159,12 @@ export function exhibitsInView(
     .map((target) => ({ target, score: focusScore(pose, target) }))
     .filter(
       (item): item is { target: FocusTarget; score: { distance: number; dot: number } } =>
-        item.score !== null && item.score.distance <= maxDistance && item.score.dot >= minDot,
+        item.score !== null &&
+        item.score.distance <= maxDistance &&
+        item.score.dot >= minDot &&
+        facesVisitor(pose, item.target),
     )
-    .sort((a, b) => b.score.dot - a.score.dot)
+    .sort((a, b) => b.score.dot - a.score.dot || a.score.distance - b.score.distance)
     .map((item) => item.target);
 }
 

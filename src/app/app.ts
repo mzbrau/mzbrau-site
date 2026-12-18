@@ -17,6 +17,7 @@ export function startApp(root: HTMLElement): void {
   let museumHandle: MuseumHandle | null = null;
   let panel: PanelHandle | null = null;
   let entering = false;
+  let entryGeneration = 0;
   let suppressRestore = false;
   let active: Route = { view: "home" };
   let returnHash = "#/";
@@ -52,6 +53,8 @@ export function startApp(root: HTMLElement): void {
   };
 
   const leaveMuseum = () => {
+    entryGeneration += 1;
+    entering = false;
     museumHandle?.destroy();
     museumHandle = null;
     document.body.classList.remove("museum-open");
@@ -71,12 +74,14 @@ export function startApp(root: HTMLElement): void {
       location.hash = "#/projects";
       return;
     }
+    const generation = ++entryGeneration;
     entering = true;
     loader.hidden = false;
     document.body.classList.add("museum-open");
     try {
       const module = await import("../museum/museum");
-      museumHandle = await module.startMuseum(museum, {
+      if (generation !== entryGeneration) return;
+      const handle = await module.startMuseum(museum, {
         onOpenProject: (id) => {
           returnHash = "#/museum";
           if (location.hash !== `#/project/${id}`) location.hash = `#/project/${id}`;
@@ -84,7 +89,13 @@ export function startApp(root: HTMLElement): void {
         },
         onLeave: leaveMuseum,
       });
+      if (generation !== entryGeneration) {
+        handle.destroy();
+        return;
+      }
+      museumHandle = handle;
     } catch (error) {
+      if (generation !== entryGeneration) return;
       console.error(error);
       document.body.classList.remove("museum-open");
       content.insertAdjacentHTML(
@@ -93,14 +104,17 @@ export function startApp(root: HTMLElement): void {
       );
       location.hash = "#/projects";
     } finally {
-      loader.hidden = true;
-      entering = false;
+      if (generation === entryGeneration) {
+        loader.hidden = true;
+        entering = false;
+      }
     }
   };
 
   const apply = (route: Route) => {
     active = route;
-    if (route.view !== "project" && route.view !== "museum") closePanel(false);
+    if (route.view === "museum" && panel) closePanel(true);
+    else if (route.view !== "project") closePanel(false);
     if (route.view !== "museum" && route.view !== "project") leaveMuseum();
     if (route.view === "home") scrollTo("top");
     if (route.view === "about") scrollTo("about");

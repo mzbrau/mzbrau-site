@@ -105,13 +105,11 @@ export function createScreenshotGallery(
   );
 
   const onKey = (event: KeyboardEvent) => {
-    if (event.key === "ArrowRight") {
-      event.preventDefault();
-      show(index + 1);
-    } else if (event.key === "ArrowLeft") {
-      event.preventDefault();
-      show(index - 1);
-    }
+    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+    const fromThumb = event.target instanceof HTMLElement && thumbs.contains(event.target);
+    event.preventDefault();
+    show(index + (event.key === "ArrowRight" ? 1 : -1));
+    if (fromThumb) buttons[index]?.focus();
   };
   root.addEventListener("keydown", onKey);
 

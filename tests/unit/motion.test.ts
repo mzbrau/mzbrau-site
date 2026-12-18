@@ -4,6 +4,7 @@ import {
   PITCH_LIMIT,
   WALK_SPEED,
   blocked,
+  exhibitsInView,
   integrate,
   planarForward,
   viewPoseFor,
@@ -51,6 +52,20 @@ describe("movement", () => {
     const next = integrate(pose(), { forward: 0, strafe: 0, lookX: 0, lookY: 4, sprint: false }, 1, []);
     expect(next.pitch).toBe(PITCH_LIMIT);
     expect(next.y).toBe(EYE_HEIGHT);
+  });
+
+  it("ignores a painting on the far side of a wall", () => {
+    const visitor = pose({ z: -2.7 });
+    const visible = exhibitsInView(
+      visitor,
+      [
+        { id: "gitdelta", x: 0, y: 1.72, z: 2.02, yaw: Math.PI },
+        { id: "listpilot", x: 0, y: 1.72, z: 2.58, yaw: 0 },
+      ],
+      9,
+      0.45,
+    );
+    expect(visible.map((item) => item.id)).toEqual(["gitdelta"]);
   });
 
   it("turns left toward negative x", () => {
