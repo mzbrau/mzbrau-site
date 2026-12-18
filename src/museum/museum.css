@@ -5,8 +5,8 @@
 }
 
 .hud-button, .interact, .dock button, .menu button, .study button, .terminal button {
-  border: 1px solid rgba(37, 37, 37, 0.25);
-  background: rgba(250, 249, 246, 0.88);
+  border: 1px solid rgba(244, 239, 230, 0.18);
+  background: rgba(18, 17, 15, 0.82);
   color: var(--ink);
   min-height: 2.75rem;
   padding: 0.45rem 0.8rem;
@@ -22,7 +22,8 @@
   transform: translateX(-50%);
   width: min(34rem, calc(100% - 2rem));
   text-align: center;
-  background: rgba(250, 249, 246, 0.9);
+  background: rgba(18, 17, 15, 0.86);
+  border: 1px solid rgba(244, 239, 230, 0.12);
   padding: 0.8rem 1rem;
 }
 
@@ -46,9 +47,9 @@
   display: none;
   min-width: 8.5rem;
   min-height: 3.25rem;
-  background: var(--ink);
-  color: var(--paper);
-  border-color: var(--ink);
+  background: var(--bronze);
+  color: #1a1612;
+  border-color: var(--bronze);
 }
 
 .museum-root[data-pointer="coarse"] .interact { display: inline-flex; align-items: center; justify-content: center; }
@@ -69,8 +70,8 @@
   width: 128px;
   height: 128px;
   border-radius: 50%;
-  background: rgba(37, 37, 37, 0.1);
-  border: 1px solid rgba(37, 37, 37, 0.22);
+  background: rgba(244, 239, 230, 0.08);
+  border: 1px solid rgba(244, 239, 230, 0.2);
   touch-action: none;
 }
 
@@ -84,7 +85,7 @@
   height: 48px;
   margin: -24px 0 0 -24px;
   border-radius: 50%;
-  background: rgba(37, 37, 37, 0.55);
+  background: rgba(196, 165, 116, 0.85);
 }
 
 .dock {
@@ -103,7 +104,7 @@
   inset: 0;
   display: grid;
   place-items: center;
-  background: rgba(37, 37, 37, 0.28);
+  background: rgba(0, 0, 0, 0.55);
   padding: 1rem;
 }
 

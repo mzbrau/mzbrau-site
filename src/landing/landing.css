@@ -107,17 +107,24 @@
 
 .card-media {
   display: block;
-  background: var(--wall);
+  background: #0c0b0a;
   aspect-ratio: 16 / 10;
   overflow: hidden;
+  border: 1px solid var(--line);
 }
+
+.card:hover .card-media { border-color: var(--bronze); }
 
 .card-media img {
   width: 100%;
   height: 100%;
-  object-fit: contain;
-  background: #eceae4;
+  object-fit: cover;
+  object-position: top center;
+  background: #0c0b0a;
+  transition: transform 0.5s ease;
 }
+
+.card:hover .card-media img { transform: scale(1.035); }
 
 .card-fallback {
   display: grid;
@@ -159,4 +166,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .hero-drawing { animation: none; }
+  .card-media img { transition: none; }
+  .card:hover .card-media img { transform: none; }
 }

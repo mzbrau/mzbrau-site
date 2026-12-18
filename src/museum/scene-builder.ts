@@ -39,11 +39,10 @@ export interface GalleryWorld {
   dispose: () => void;
 }
 
-const WALL = Color3.FromHexString("#F1F0EC");
-const FLOOR = Color3.FromHexString("#B9B8B2");
-const FRAME = Color3.FromHexString("#252525");
-const BRONZE = Color3.FromHexString("#A68C65");
-const CEILING = Color3.FromHexString("#E6E4DE");
+const WALL = Color3.FromHexString("#4E4944");
+const FRAME = Color3.FromHexString("#141210");
+const BRONZE = Color3.FromHexString("#B08958");
+const CEILING = Color3.FromHexString("#3A3632");
 
 function material(
   scene: Scene,
@@ -78,8 +77,7 @@ function frameExhibit(
 
   const canvasMat = new StandardMaterial(`${exhibit.id}-canvas`, scene);
   canvasMat.specularColor = Color3.Black();
-  canvasMat.emissiveColor = new Color3(0.1, 0.095, 0.085);
-  canvasMat.backFaceCulling = false;
+  canvasMat.emissiveColor = new Color3(0.34, 0.32, 0.28);
   if (textureUrl) {
     const texture = new Texture(
       textureUrl,
@@ -99,11 +97,34 @@ function frameExhibit(
     canvasMat.diffuseColor = new Color3(0.83, 0.8, 0.74);
   }
 
-  const canvas = CreatePlane(
-    `${exhibit.id}-plane`,
-    { width: exhibit.width, height: exhibit.height, sideOrientation: Mesh.DOUBLESIDE },
+  const plateMat = new StandardMaterial(`${exhibit.id}-plate`, scene);
+  plateMat.diffuseColor = Color3.FromHexString("#4A453F");
+  plateMat.specularColor = new Color3(0.04, 0.04, 0.04);
+  const plate = CreateBox(
+    `${exhibit.id}-plate`,
+    { width: exhibit.width + 0.62, height: exhibit.height + 0.78, depth: 0.025 },
     scene,
   );
+  plate.parent = root;
+  plate.position.z = -0.03;
+  plate.material = plateMat;
+  plate.isPickable = false;
+
+  const lampMat = new StandardMaterial(`${exhibit.id}-lamp`, scene);
+  lampMat.diffuseColor = BRONZE;
+  lampMat.emissiveColor = new Color3(0.72, 0.5, 0.22);
+  const lamp = CreateBox(
+    `${exhibit.id}-lamp-bar`,
+    { width: Math.min(exhibit.width * 0.7, 1.5), height: 0.035, depth: 0.07 },
+    scene,
+  );
+  lamp.parent = root;
+  lamp.position.set(0, exhibit.height / 2 + 0.22, 0.09);
+  lamp.material = lampMat;
+  lamp.isPickable = false;
+
+  const canvas = CreatePlane(`${exhibit.id}-plane`, { width: exhibit.width, height: exhibit.height }, scene);
+  canvas.rotation.y = Math.PI;
   canvas.parent = root;
   canvas.position.z = 0.045;
   canvas.material = canvasMat;
@@ -155,9 +176,159 @@ function frameExhibit(
     focus: exhibitFocus(exhibit),
     setHighlighted: (on: boolean) => {
       ownFrame.emissiveColor = on ? new Color3(0.22, 0.16, 0.08) : Color3.Black();
-      canvasMat.emissiveColor = on ? new Color3(0.2, 0.18, 0.15) : new Color3(0.1, 0.095, 0.085);
+      canvasMat.emissiveColor = on ? new Color3(0.48, 0.44, 0.36) : new Color3(0.34, 0.32, 0.28);
     },
   };
+}
+
+function marbleTexture(scene: Scene): DynamicTexture {
+  const size = 512;
+  const texture = new DynamicTexture("marble", { width: size, height: size }, scene, false);
+  const ctx = texture.getContext() as CanvasRenderingContext2D;
+  ctx.fillStyle = "#9a948b";
+  ctx.fillRect(0, 0, size, size);
+  for (let i = 0; i < 14; i += 1) {
+    const dark = i % 3 === 0;
+    const tone = dark ? 62 : 210;
+    ctx.strokeStyle = `rgba(${tone}, ${tone - 4}, ${tone - 8}, ${dark ? 0.28 : 0.16})`;
+    ctx.lineWidth = dark ? 16 : 7;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    const y0 = ((i * 67) % size) - 40;
+    for (let x = -10; x <= size + 10; x += 8) {
+      const y =
+        y0 +
+        Math.sin(x * 0.012 + i * 1.4) * 36 +
+        Math.sin(x * 0.004 + i * 0.6) * 70;
+      if (x <= -10) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  for (let n = 0; n < 900; n += 1) {
+    const x = (n * 47) % size;
+    const y = (n * 83) % size;
+    ctx.fillStyle = n % 2 === 0 ? "rgba(255,255,255,0.04)" : "rgba(0,0,0,0.05)";
+    ctx.fillRect(x, y, 2, 1);
+  }
+  texture.update();
+  texture.wrapU = Texture.WRAP_ADDRESSMODE;
+  texture.wrapV = Texture.WRAP_ADDRESSMODE;
+  texture.uScale = 2.1;
+  texture.vScale = 2.4;
+  return texture;
+}
+
+function placeBox(
+  scene: Scene,
+  name: string,
+  width: number,
+  height: number,
+  depth: number,
+  x: number,
+  y: number,
+  z: number,
+  mat: StandardMaterial,
+  casters?: AbstractMesh[],
+): void {
+  const mesh = CreateBox(name, { width, height, depth }, scene);
+  mesh.position.set(x, y, z);
+  mesh.material = mat;
+  mesh.isPickable = false;
+  mesh.receiveShadows = true;
+  if (casters) casters.push(mesh);
+}
+
+function addArchitecture(
+  scene: Scene,
+  wallMat: StandardMaterial,
+  bronzeMat: StandardMaterial,
+  floorMat: StandardMaterial,
+  casters: AbstractMesh[],
+): void {
+  const trim = wallMat.clone("trim");
+  trim.diffuseColor = Color3.FromHexString("#514C46");
+  const dark = wallMat.clone("trim-dark");
+  dark.diffuseColor = Color3.FromHexString("#221E1B");
+  const put = (name: string, w: number, h: number, d: number, x: number, y: number, z: number, mat: StandardMaterial, cast = false) =>
+    placeBox(scene, name, w, h, d, x, y, z, mat, cast ? casters : undefined);
+
+  put("bb-n", 10.8, 0.16, 0.08, 0, 0.08, 7.94, trim);
+  put("bb-sl", 3.9, 0.16, 0.08, -3.7, 0.08, -7.94, trim);
+  put("bb-sr", 3.9, 0.16, 0.08, 3.7, 0.08, -7.94, trim);
+  put("bb-e", 0.08, 0.16, 15.4, 5.44, 0.08, -0.1, trim);
+  put("bb-w-a", 0.08, 0.16, 11.6, -5.44, 0.08, 2.1, trim);
+  put("bb-w-b", 0.08, 0.16, 1.2, -5.44, 0.08, -7.35, trim);
+  put("co-n", 11, 0.12, 0.14, 0, 5.08, 7.88, dark);
+  put("co-e", 0.14, 0.12, 15.6, 5.38, 5.08, -0.1, dark);
+  put("co-w", 0.14, 0.12, 12.2, -5.38, 5.08, 1.7, dark);
+  for (const [index, z] of [-4.2, 0.5, 4.8].entries()) {
+    put(`beam-${index}`, 10.2, 0.1, 0.2, 0, 5.1, z, dark);
+  }
+  put("jamb-l", 0.14, 3.85, 0.22, -1.68, 1.92, -8.02, trim);
+  put("jamb-r", 0.14, 3.85, 0.22, 1.68, 1.92, -8.02, trim);
+  put("wain-n", 10.4, 0.82, 0.045, 0, 0.58, 7.9, trim);
+  put("wain-s-l", 3.7, 0.82, 0.045, -3.65, 0.58, -7.9, trim);
+  put("wain-s-r", 3.7, 0.82, 0.045, 3.65, 0.58, -7.9, trim);
+  put("wain-e", 0.045, 0.82, 15.2, 5.42, 0.58, -0.1, trim);
+  put("wain-w-a", 0.045, 0.82, 11.4, -5.42, 0.58, 2.05, trim);
+  put("wain-w-b", 0.045, 0.82, 1.1, -5.42, 0.58, -7.3, trim);
+  put("rail-n", 10.5, 0.045, 0.07, 0, 1.02, 7.88, dark);
+  put("rail-e", 0.07, 0.045, 15.3, 5.4, 1.02, -0.1, dark);
+  put("rail-w", 0.07, 0.045, 11.5, -5.4, 1.02, 2, dark);
+  put("in-n", 9.4, 0.012, 0.16, 0, 0.01, 7.5, dark);
+  put("in-s", 9.4, 0.012, 0.16, 0, 0.01, -7.5, dark);
+  put("in-e", 0.16, 0.012, 14.6, 5.02, 0.01, 0, dark);
+  put("in-w", 0.16, 0.012, 14.6, -5.02, 0.01, 0, dark);
+
+  for (const [index, x] of [-1.95, 1.95].entries()) {
+    const column = CreateCylinder(`column-${index}`, { height: 5.05, diameter: 0.28, tessellation: 12 }, scene);
+    column.position.set(x, 2.52, -7.15);
+    column.material = trim;
+    column.isPickable = false;
+    column.receiveShadows = true;
+    casters.push(column);
+  }
+  put("bench-w", 1.5, 0.42, 0.46, -3.35, 0.21, 0.15, floorMat, true);
+  put("bench-e", 1.5, 0.42, 0.46, 3.35, 0.21, 0.15, floorMat, true);
+
+  const glass = new StandardMaterial("glass", scene);
+  glass.diffuseColor = new Color3(0.12, 0.16, 0.22);
+  glass.emissiveColor = new Color3(0.38, 0.46, 0.58);
+  const openings: Array<[string, number, number, number]> = [
+    ["w", -5.34, Math.PI / 2, 1],
+    ["e", 5.34, -Math.PI / 2, -1],
+  ];
+  for (const [side, x, yaw, facing] of openings) {
+    const frame = CreatePlane(
+      `window-frame-${side}`,
+      { width: 1.85, height: 2.4, sideOrientation: Mesh.DOUBLESIDE },
+      scene,
+    );
+    frame.position.set(x, 2.75, 4.35);
+    frame.rotation.y = yaw;
+    frame.material = bronzeMat;
+    frame.isPickable = false;
+    const pane = CreatePlane(
+      `window-${side}`,
+      { width: 1.5, height: 2.05, sideOrientation: Mesh.DOUBLESIDE },
+      scene,
+    );
+    pane.position.set(x + facing * 0.02, 2.75, 4.35);
+    pane.rotation.y = yaw;
+    pane.material = glass;
+    pane.isPickable = false;
+    const mullionV = CreateBox(`mullion-v-${side}`, { width: 0.045, height: 2.05, depth: 0.03 }, scene);
+    mullionV.position.set(x + facing * 0.04, 2.75, 4.35);
+    mullionV.rotation.y = yaw;
+    mullionV.material = bronzeMat;
+    mullionV.isPickable = false;
+    const mullionH = CreateBox(`mullion-h-${side}`, { width: 1.5, height: 0.045, depth: 0.03 }, scene);
+    mullionH.position.set(x + facing * 0.04, 2.75, 4.35);
+    mullionH.rotation.y = yaw;
+    mullionH.material = bronzeMat;
+    mullionH.isPickable = false;
+  }
 }
 
 export async function createGallery(canvas: HTMLCanvasElement, quality: QualityName): Promise<GalleryWorld> {
@@ -172,8 +343,8 @@ export async function createGallery(canvas: HTMLCanvasElement, quality: QualityN
   engine.setHardwareScalingLevel(scalingFor(quality, window.devicePixelRatio || 1));
 
   const scene = new Scene(engine);
-  scene.clearColor = new Color4(0.9, 0.885, 0.85, 1);
-  scene.ambientColor = new Color3(0.16, 0.15, 0.14);
+  scene.clearColor = new Color4(0.06, 0.07, 0.09, 1);
+  scene.ambientColor = new Color3(0.07, 0.065, 0.06);
 
   const camera = new FreeCamera("visitor", new Vector3(SPAWN.x, SPAWN.y, SPAWN.z), scene);
   camera.minZ = 0.08;
@@ -182,22 +353,23 @@ export async function createGallery(canvas: HTMLCanvasElement, quality: QualityN
   camera.inertia = 0;
   scene.activeCamera = camera;
 
-  const hemi = new HemisphericLight("sky", new Vector3(0.1, 1, 0.15), scene);
-  hemi.intensity = quality === "low" ? 0.7 : 0.62;
-  hemi.diffuse = new Color3(1, 0.97, 0.92);
-  hemi.groundColor = new Color3(0.9, 0.87, 0.8);
+  const hemi = new HemisphericLight("sky", new Vector3(0.05, 1, 0.1), scene);
+  hemi.intensity = quality === "low" ? 0.72 : 0.58;
+  hemi.diffuse = new Color3(0.82, 0.86, 0.95);
+  hemi.groundColor = new Color3(0.28, 0.24, 0.2);
 
-  const sun = new DirectionalLight("sun", new Vector3(0.2, -1, 0.16), scene);
-  sun.position = new Vector3(-8, 18, -6);
-  sun.intensity = quality === "low" ? 0.18 : 0.24;
-  sun.diffuse = new Color3(1, 0.96, 0.9);
+  const sun = new DirectionalLight("sun", new Vector3(0.15, -1, 0.12), scene);
+  sun.position = new Vector3(-6, 18, -4);
+  sun.intensity = quality === "low" ? 0.55 : 0.72;
+  sun.diffuse = new Color3(1, 0.94, 0.84);
 
-  const wallMat = material(scene, "wall", WALL, 0.02, 64);
-  const floorMat = material(scene, "floor", FLOOR, 0.045, 32);
-  const ceilingMat = material(scene, "ceiling", CEILING, 0.02, 32);
-  const frameMat = material(scene, "frame", FRAME, 0.22, 40);
-  const bronzeMat = material(scene, "bronze", BRONZE, 0.55, 28);
-  const stoneMat = material(scene, "stone", new Color3(0.55, 0.54, 0.5), 0.08, 24);
+  const wallMat = material(scene, "wall", WALL, 0.04, 48);
+  const floorMat = material(scene, "floor", Color3.FromHexString("#8C877F"), 0.42, 16);
+  floorMat.diffuseTexture = marbleTexture(scene);
+  const ceilingMat = material(scene, "ceiling", CEILING, 0.03, 32);
+  const frameMat = material(scene, "frame", FRAME, 0.35, 24);
+  const bronzeMat = material(scene, "bronze", BRONZE, 0.62, 20);
+  const stoneMat = material(scene, "stone", new Color3(0.34, 0.32, 0.3), 0.2, 18);
 
   const floor = CreateGround("floor", { width: 18, height: 24 }, scene);
   floor.position.set(-2.4, 0, -2.4);
@@ -244,15 +416,30 @@ export async function createGallery(canvas: HTMLCanvasElement, quality: QualityN
   if (quality !== "low") {
     const skylightMat = new StandardMaterial("skylight", scene);
     skylightMat.disableLighting = true;
-    skylightMat.emissiveColor = new Color3(1, 0.96, 0.88);
+    skylightMat.emissiveColor = new Color3(0.72, 0.66, 0.52);
+    const recess = new StandardMaterial("recess", scene);
+    recess.disableLighting = true;
+    recess.emissiveColor = new Color3(0.09, 0.075, 0.06);
     for (const [index, z] of [-2.4, 3.1, 6.4].entries()) {
-      const panel = CreatePlane(`skylight-${index}`, { width: 2.6, height: 1.15, sideOrientation: Mesh.DOUBLESIDE }, scene);
+      const well = CreatePlane(
+        `skylight-well-${index}`,
+        { width: 3.1, height: 1.55, sideOrientation: Mesh.DOUBLESIDE },
+        scene,
+      );
+      well.rotation.x = Math.PI / 2;
+      well.position.set(0, 5.16, z);
+      well.material = recess;
+      well.isPickable = false;
+      const panel = CreatePlane(`skylight-${index}`, { width: 2.4, height: 0.95, sideOrientation: Mesh.DOUBLESIDE }, scene);
       panel.rotation.x = Math.PI / 2;
-      panel.position.set(0, 5.16, z);
+      panel.position.set(0, 5.12, z);
       panel.material = skylightMat;
       panel.isPickable = false;
     }
   }
+
+  const castersReady = casters;
+  addArchitecture(scene, wallMat, bronzeMat, floorMat, castersReady);
 
   const exhibits: BuiltExhibit[] = [];
   for (const exhibit of EXHIBITS) {
@@ -326,8 +513,8 @@ export async function createGallery(canvas: HTMLCanvasElement, quality: QualityN
 
   const applyQuality = (next: QualityName) => {
     engine.setHardwareScalingLevel(scalingFor(next, window.devicePixelRatio || 1));
-    hemi.intensity = next === "low" ? 0.7 : 0.62;
-    sun.intensity = next === "low" ? 0.18 : 0.24;
+    hemi.intensity = next === "low" ? 0.72 : 0.58;
+    sun.intensity = next === "low" ? 0.55 : 0.72;
     if (next === "low") {
       shadow?.dispose();
       shadow = null;

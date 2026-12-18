@@ -99,8 +99,15 @@ export function exhibitAabb(exhibit: ExhibitPlacement): Aabb {
   };
 }
 
+export const FURNITURE: Aabb[] = [
+  { minX: -4.15, maxX: -2.55, minZ: -0.12, maxZ: 0.42 },
+  { minX: 2.55, maxX: 4.15, minZ: -0.12, maxZ: 0.42 },
+  { minX: -2.14, maxX: -1.76, minZ: -7.34, maxZ: -6.96 },
+  { minX: 1.76, maxX: 2.14, minZ: -7.34, maxZ: -6.96 },
+];
+
 export function collisionBoxes(): Aabb[] {
-  return [...WALLS, ...EXHIBITS.map(exhibitAabb)];
+  return [...WALLS, ...FURNITURE, ...EXHIBITS.map(exhibitAabb)];
 }
 
 export function projectExhibits(): ExhibitPlacement[] {
