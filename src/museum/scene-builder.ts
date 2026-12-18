@@ -320,10 +320,12 @@ function addArchitecture(
     pane.isPickable = false;
     const mullionV = CreateBox(`mullion-v-${side}`, { width: 0.045, height: 2.05, depth: 0.03 }, scene);
     mullionV.position.set(x + facing * 0.04, 2.75, 4.35);
+    mullionV.rotation.y = yaw;
     mullionV.material = bronzeMat;
     mullionV.isPickable = false;
     const mullionH = CreateBox(`mullion-h-${side}`, { width: 1.5, height: 0.045, depth: 0.03 }, scene);
     mullionH.position.set(x + facing * 0.04, 2.75, 4.35);
+    mullionH.rotation.y = yaw;
     mullionH.material = bronzeMat;
     mullionH.isPickable = false;
   }
@@ -415,16 +417,22 @@ export async function createGallery(canvas: HTMLCanvasElement, quality: QualityN
     const skylightMat = new StandardMaterial("skylight", scene);
     skylightMat.disableLighting = true;
     skylightMat.emissiveColor = new Color3(0.72, 0.66, 0.52);
-    const recess = material(scene, "recess", Color3.FromHexString("#1A1816"), 0.02, 16);
+    const recess = new StandardMaterial("recess", scene);
+    recess.disableLighting = true;
+    recess.emissiveColor = new Color3(0.09, 0.075, 0.06);
     for (const [index, z] of [-2.4, 3.1, 6.4].entries()) {
-      const well = CreatePlane(`skylight-well-${index}`, { width: 3.1, height: 1.55 }, scene);
+      const well = CreatePlane(
+        `skylight-well-${index}`,
+        { width: 3.1, height: 1.55, sideOrientation: Mesh.DOUBLESIDE },
+        scene,
+      );
       well.rotation.x = Math.PI / 2;
-      well.position.set(0, 5.2, z);
+      well.position.set(0, 5.16, z);
       well.material = recess;
       well.isPickable = false;
       const panel = CreatePlane(`skylight-${index}`, { width: 2.4, height: 0.95, sideOrientation: Mesh.DOUBLESIDE }, scene);
       panel.rotation.x = Math.PI / 2;
-      panel.position.set(0, 5.14, z);
+      panel.position.set(0, 5.12, z);
       panel.material = skylightMat;
       panel.isPickable = false;
     }
